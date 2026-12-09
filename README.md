@@ -51,7 +51,10 @@ The keys mean what fits what's shown: the arrows step through pictures and seek 
 | `Space` | Pause or play an animation |
 | `Ctrl+P` | Print, to the default printer |
 | `E` | Edit in Omasnap |
+| `D` | Pin the metadata and histogram, in from the right edge |
 | Right-click / `Ctrl+Shift+O` | Open with another picture program, PhotoCraft first |
+
+The pointer at the right edge slides in the picture's metadata and histogram, and takes them away when it leaves.
 
 ### Videos and music
 

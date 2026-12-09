@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Controls.Material
 import QtQuick.Layouts
+import QtQuick.Shapes
 import QtQuick.Window
 import QtMultimedia
 import "Format.js" as Format
@@ -42,6 +43,14 @@ ApplicationWindow {
     // The grid's tiles keep their size from one showing to the next.
     property real gridTileSize: 240
     property bool sized: false
+    // The metadata panel comes in from the right edge while the pointer is
+    // there, and D pins it.
+    property bool metadataPinned: false
+    property bool metadataHovered: false
+    property bool metadataDismissed: false
+    readonly property bool metadataShown: win.picture && backend.error === "" && !win.gridShown
+                                           && (metadataPinned || metadataHovered)
+    readonly property real metadataWidth: Math.max(200, Math.min(300, width - 48))
 
     // The keys mean what fits what's shown: ← → step through pictures and
     // seek in a video. The ? overlay lists what's shown first.
@@ -56,6 +65,7 @@ ApplicationWindow {
         { keys: "Space", action: qsTr("Pause or play an animation") },
         { keys: "Ctrl+P", action: qsTr("Print") },
         { keys: "E", action: qsTr("Edit in Omasnap") },
+        { keys: "D", action: qsTr("Pin the metadata and histogram") },
         { keys: "Ctrl+Shift+O", action: qsTr("Open with another program") }
     ]
     readonly property var videoShortcuts: [
@@ -140,6 +150,22 @@ ApplicationWindow {
         openWith.wantedX = x
         openWith.wantedY = y
         openWith.open()
+    }
+    // One channel of the picture's histogram, as the panel draws it.
+    function histogramChannel(index) {
+        return backend.histogram.length > index ? backend.histogram[index] : []
+    }
+    // The channel's line across the chart, each run scaled to its own peak.
+    function histogramPoints(bins, w, h) {
+        const points = []
+        if (!bins || bins.length === 0 || w <= 0 || h <= 0)
+            return points
+        let peak = 1
+        for (let i = 0; i < bins.length; ++i)
+            peak = Math.max(peak, bins[i])
+        for (let i = 0; i < bins.length; ++i)
+            points.push(Qt.point(i * w / (bins.length - 1), h - h * bins[i] / peak))
+        return points
     }
 
     // The window opens at the picture's or the video's shape, as large as
@@ -417,6 +443,12 @@ ApplicationWindow {
     Shortcut { sequence: "Ctrl+S"; enabled: win.playable; onActivated: backend.saveFrame() }
     Shortcut { sequence: "Ctrl+P"; enabled: win.picture; onActivated: backend.print() }
     Shortcut { sequence: "E"; enabled: backend.canEdit; onActivated: backend.edit() }
+    // D keeps the metadata and histogram out, or puts them away.
+    Shortcut {
+        sequence: "D"
+        enabled: win.picture
+        onActivated: win.metadataPinned = !win.metadataPinned
+    }
     // Recoverable from the Trash, and with Ctrl+Z, so it doesn't ask first,
     // as Omarchy's imv binding didn't.
     Shortcut {
@@ -684,10 +716,25 @@ ApplicationWindow {
             id: pointer
             property bool still: false
             cursorShape: !backend.hasMedia ? Qt.PointingHandCursor
-                         : still && !win.overlayShown ? Qt.BlankCursor : Qt.ArrowCursor
+                         : still && !win.overlayShown && !win.metadataHovered ? Qt.BlankCursor : Qt.ArrowCursor
             onPointChanged: { still = false; stillTimer.restart() }
         }
         Timer { id: stillTimer; interval: 1000; onTriggered: pointer.still = true }
+
+        // The right edge brings the metadata in, and the open panel holds it
+        // while the pointer is over it. Moving away lets it go, unless D
+        // pinned it; the panel's × silences it until the pointer comes back.
+        HoverHandler {
+            id: metadataEdge
+            onPointChanged: {
+                const edge = win.metadataShown ? win.metadataWidth : 36
+                const atEdge = win.picture && !win.gridShown && point.position.x >= win.width - edge
+                if (!atEdge)
+                    win.metadataDismissed = false
+                win.metadataHovered = atEdge && !win.metadataDismissed
+            }
+            onHoveredChanged: if (!hovered) win.metadataHovered = false
+        }
 
         DropArea {
             anchors.fill: parent
@@ -857,6 +904,149 @@ ApplicationWindow {
                 opacity: 0
                 Component.onCompleted: opacity = 1
                 Behavior on opacity { NumberAnimation { duration: 150 } }
+            }
+        }
+
+        // The picture's metadata and histogram, in from the right edge: dark
+        // whatever the theme, as a player's chrome is.
+        Item {
+            id: metadataPanel
+            objectName: "metadataPanel"
+            // The right edge stays the right edge in a right-to-left language.
+            LayoutMirroring.enabled: false
+            width: win.metadataWidth
+            height: root.height
+            anchors.right: parent.right
+            anchors.rightMargin: win.metadataShown ? 0 : -width
+            visible: opacity > 0
+            opacity: win.metadataShown ? 1 : 0
+            Behavior on anchors.rightMargin { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
+            Behavior on opacity { NumberAnimation { duration: 180 } }
+
+            Rectangle {
+                anchors.fill: parent
+                color: "#111217"
+                border.color: Qt.rgba(32 / 255, 34 / 255, 41 / 255, 1)
+                border.width: 1
+            }
+            // A click meant for the panel must not reach the picture and
+            // play it or put it fullscreen.
+            TapHandler { acceptedButtons: Qt.AllButtons }
+
+            Flickable {
+                id: metadataScroll
+                anchors.fill: parent
+                anchors.margins: 12
+                contentWidth: width
+                contentHeight: metadataColumn.implicitHeight
+                boundsBehavior: Flickable.StopAtBounds
+                clip: true
+                ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded; width: 4 }
+
+                Column {
+                    id: metadataColumn
+                    width: metadataScroll.width
+                    spacing: 0
+                    // The panel stays on the right, but what it says follows
+                    // the language.
+                    LayoutMirroring.enabled: win.rightToLeft
+                    LayoutMirroring.childrenInherit: true
+
+                    RowLayout {
+                        width: metadataColumn.width
+                        spacing: 8
+                        Text {
+                            text: qsTr("Metadata")
+                            color: "#e8e9ed"
+                            font.pixelSize: 16
+                            font.bold: true
+                        }
+                        Item { Layout.fillWidth: true }
+                        Item {
+                            objectName: "metadataClose"
+                            Layout.preferredWidth: 24
+                            Layout.preferredHeight: 24
+                            Text {
+                                anchors.centerIn: parent
+                                text: "×"
+                                color: "#9a9da6"
+                                font.pixelSize: 20
+                            }
+                            TapHandler {
+                                onTapped: {
+                                    win.metadataPinned = false
+                                    win.metadataHovered = false
+                                    win.metadataDismissed = true
+                                }
+                            }
+                        }
+                    }
+                    Item { width: 1; height: 8 }
+                    Repeater {
+                        model: backend.info
+                        delegate: RowLayout {
+                            required property var modelData
+                            width: metadataColumn.width
+                            spacing: 10
+                            Text {
+                                Layout.preferredWidth: Math.min(104, metadataColumn.width * 0.4)
+                                text: modelData.label
+                                color: "#878b94"
+                                font.pixelSize: 11
+                                wrapMode: Text.Wrap
+                            }
+                            Text {
+                                objectName: "metadataValue"
+                                Layout.fillWidth: true
+                                text: modelData.value
+                                color: "#e1e2e6"
+                                font.pixelSize: 12
+                                wrapMode: Text.Wrap
+                            }
+                        }
+                    }
+                    Item { width: 1; height: 10 }
+                    Rectangle { width: metadataColumn.width; height: 1; color: "#202229" }
+                    Item { width: 1; height: 10 }
+                    Text {
+                        text: qsTr("Histogram")
+                        color: "#b4b6bd"
+                        font.pixelSize: 12
+                    }
+                    Item { width: 1; height: 8 }
+                    Item {
+                        id: chart
+                        objectName: "histogram"
+                        width: metadataColumn.width
+                        height: 120
+                        Rectangle {
+                            anchors.fill: parent
+                            radius: Math.min(4, theme.radius)
+                            color: "#0a0b0d"
+                        }
+                        Repeater {
+                            model: [
+                                { bins: win.histogramChannel(0), color: "#969696" },
+                                { bins: win.histogramChannel(1), color: "#ff5a5a" },
+                                { bins: win.histogramChannel(2), color: "#5adc78" },
+                                { bins: win.histogramChannel(3), color: "#5a8cff" }
+                            ]
+                            delegate: Shape {
+                                objectName: "histogramChannel"
+                                anchors.fill: parent
+                                ShapePath {
+                                    strokeColor: modelData.color
+                                    strokeWidth: 1
+                                    fillColor: "transparent"
+                                    PathPolyline {
+                                        path: win.histogramPoints(modelData.bins, chart.width, chart.height)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    Item { width: 1; height: 12 }
+                }
             }
         }
 

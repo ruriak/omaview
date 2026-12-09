@@ -5,6 +5,7 @@
 #include <QImageReader>
 #include <QPixelFormat>
 #include <QTransform>
+#include <algorithm>
 
 namespace picture {
 
@@ -68,6 +69,40 @@ Info read(const QString &path) {
                            && QImage::toPixelFormat(pixels).alphaUsage() == QPixelFormat::UsesAlpha);
     info.exif = exif::read(path);
     return info;
+}
+
+Histogram histogram(const QString &path) {
+    Histogram bins;
+    QImageReader reader(path);
+    reader.setAutoTransform(true);
+    const QSize size = reader.size();
+    if (size.isValid() && size.width() > 0 && size.height() > 0) {
+        const int longest = std::max(size.width(), size.height());
+        // The shape of the light is the same at a fraction of the pixels.
+        if (longest > 512)
+            reader.setScaledSize(size.scaled(512, 512, Qt::KeepAspectRatio));
+    }
+    const QImage image = reader.read();
+    if (image.isNull())
+        return bins;
+    const QImage rgba = image.convertToFormat(QImage::Format_RGBA8888);
+    bins.luma = QList<int>(256, 0);
+    bins.red = QList<int>(256, 0);
+    bins.green = QList<int>(256, 0);
+    bins.blue = QList<int>(256, 0);
+    for (int y = 0; y < rgba.height(); ++y) {
+        const uchar *line = rgba.constScanLine(y);
+        for (int x = 0; x < rgba.width(); ++x) {
+            const int red = line[x * 4];
+            const int green = line[x * 4 + 1];
+            const int blue = line[x * 4 + 2];
+            bins.red[red] += 1;
+            bins.green[green] += 1;
+            bins.blue[blue] += 1;
+            bins.luma[(2126 * red + 7152 * green + 722 * blue) / 10000] += 1;
+        }
+    }
+    return bins;
 }
 
 QImage load(const QString &path, int rotation, QString *error) {

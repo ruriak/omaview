@@ -564,6 +564,7 @@ void Backend::resetFile() {
     m_chapterList.clear();
     m_chapterTitle.clear();
     m_info.clear();
+    m_histogram.clear();
     m_previewSource.clear();
     m_previewLayout = frames::PreviewLayout();
     m_picture = false;
@@ -678,6 +679,39 @@ void Backend::readPicture() {
                 self->onPictureRead(info, generation, revision);
         }, Qt::QueuedConnection);
     });
+    // The histogram decodes a small copy, beside the picture Qt Quick is
+    // already decoding for the window, so neither waits for it.
+    (void)QtConcurrent::run([self, path, generation, revision] {
+        QEventLoopLocker keepRunning;
+        const picture::Histogram histogram = picture::histogram(path);
+        QMetaObject::invokeMethod(qApp, [self, histogram, generation, revision] {
+            if (self)
+                self->onPictureHistogram(histogram, generation, revision);
+        }, Qt::QueuedConnection);
+    });
+}
+
+// The picture's light, for the metadata panel: four runs of 256 bins, luma
+// first, then red, green and blue.
+void Backend::onPictureHistogram(const picture::Histogram &histogram, quint64 generation, int revision) {
+    if (generation != m_generation || revision != m_revision || !m_picture)
+        return;
+    QVariantList bins;
+    if (!histogram.empty()) {
+        auto variant = [](const QList<int> &values) {
+            QVariantList list;
+            list.reserve(values.size());
+            for (int value : values)
+                list << value;
+            return list;
+        };
+        bins = {variant(histogram.luma), variant(histogram.red), variant(histogram.green),
+                variant(histogram.blue)};
+    }
+    if (bins == m_histogram)
+        return;
+    m_histogram = bins;
+    emit histogramChanged();
 }
 
 // Only the latest read of the latest save counts: two reads of a file an
@@ -729,6 +763,7 @@ void Backend::emitFileChanged() {
     emit tracksChanged();
     emit chapterChanged();
     emit infoChanged();
+    emit histogramChanged();
     emit playlistChanged();
     emit previewsChanged();
     emit pictureChanged();

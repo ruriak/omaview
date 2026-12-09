@@ -31,6 +31,20 @@ struct Info {
 // file may be on a slow disk.
 Info read(const QString &path);
 
+// How the picture's light is spread: 256 bins of each channel and of its
+// luma, from a copy scaled down to a few hundred pixels, so a large photo
+// costs little. Call it off the GUI thread: it decodes the file.
+struct Histogram {
+    QList<int> luma;
+    QList<int> red;
+    QList<int> green;
+    QList<int> blue;
+
+    bool empty() const { return luma.size() != 256; }
+};
+
+Histogram histogram(const QString &path);
+
 // The whole picture as it is shown, turned upright by its EXIF orientation
 // and then by a further quarter turns clockwise (90, 180, 270).
 QImage load(const QString &path, int rotation = 0, QString *error = nullptr);

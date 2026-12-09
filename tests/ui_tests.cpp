@@ -685,6 +685,63 @@ private slots:
         close(w);
     }
 
+    void theMetadataPanelComesInFromTheRight() {
+        // A picture whose light the histogram can count, in one colour.
+        const QString photo = m_dir.filePath("metadata-photo.png");
+        QImage image(64, 48, QImage::Format_RGB32);
+        image.fill(QColor(90, 120, 200));
+        QVERIFY(image.save(photo));
+
+        auto w = open(m_dir.filePath("metadata"));
+        QVERIFY(w->window);
+        QVERIFY(QTest::qWaitForWindowExposed(w->window));
+        w->window->requestActivate();
+        QVERIFY(QTest::qWaitForWindowActive(w->window));
+        w->backend->open({photo});
+        auto *view = find<QQuickItem>(w.get(), "pictureView");
+        QTRY_VERIFY(view->property("ready").toBool());
+        // Four runs of 256 bins: luma, red, green and blue.
+        QTRY_COMPARE(w->backend->histogram().size(), 4);
+        QCOMPARE(w->backend->histogram().at(0).toList().size(), 256);
+        // Every pixel is the same colour, so each channel has one bin of 64×48.
+        const int pixels = 64 * 48;
+        QCOMPARE(w->backend->histogram().at(1).toList().at(90).toInt(), pixels);
+        QCOMPARE(w->backend->histogram().at(2).toList().at(120).toInt(), pixels);
+        QCOMPARE(w->backend->histogram().at(3).toList().at(200).toInt(), pixels);
+        QCOMPARE(w->backend->histogram().at(0).toList().at(119).toInt(), pixels);
+
+        auto *panel = find<QQuickItem>(w.get(), "metadataPanel");
+        QVERIFY(panel);
+        QVERIFY(!panel->isVisible());
+
+        // The pointer at the right edge brings it in, with the metadata and
+        // the histogram filled.
+        QTest::mouseMove(w->window, QPoint(w->window->width() - 10, w->window->height() / 2));
+        QTRY_COMPARE(panel->property("opacity").toDouble(), 1.0);
+        QTRY_VERIFY(panel->isVisible());
+        QVERIFY(findItem(w->window->contentItem(), "metadataValue"));
+        auto *chart = find<QQuickItem>(w.get(), "histogram");
+        QVERIFY(chart);
+        int channels = 0;
+        for (QQuickItem *child : chart->childItems())
+            if (child->objectName() == "histogramChannel")
+                ++channels;
+        QCOMPARE(channels, 4);
+        shot(w.get(), "15-metadata");
+
+        // Away from the edge, it goes again.
+        QTest::mouseMove(w->window, QPoint(5, w->window->height() / 2));
+        QTRY_COMPARE(panel->property("opacity").toDouble(), 0.0);
+
+        // D pins it, and D again lets it go.
+        QTest::keyClick(w->window, Qt::Key_D);
+        QTRY_COMPARE(panel->property("opacity").toDouble(), 1.0);
+        QTest::keyClick(w->window, Qt::Key_D);
+        QTRY_COMPARE(panel->property("opacity").toDouble(), 0.0);
+        QVERIFY2(w->warnings.isEmpty(), qPrintable(w->warnings.join('\n')));
+        close(w);
+    }
+
     void aMenuWithNothingInstalledSaysSo() {
         const QString state = m_dir.filePath("open-with-none");
         const QString photo = m_dir.filePath("open-with-none-photo.png");

@@ -465,6 +465,35 @@ private slots:
         QVERIFY(!picture::read(dir.filePath("broken.png")).ok());
     }
 
+    void theHistogramCountsThePicturesLight() {
+        QTemporaryDir dir;
+        const QString path = dir.filePath("light.png");
+        QImage image(2, 2, QImage::Format_RGB32);
+        image.setPixelColor(0, 0, QColor(255, 0, 0));
+        image.setPixelColor(1, 0, QColor(0, 255, 0));
+        image.setPixelColor(0, 1, QColor(0, 0, 255));
+        image.setPixelColor(1, 1, QColor(255, 255, 255));
+        QVERIFY(image.save(path));
+
+        const picture::Histogram histogram = picture::histogram(path);
+        QCOMPARE(histogram.luma.size(), 256);
+        QCOMPARE(histogram.red.size(), 256);
+        // Red and white have full red; green and blue have none.
+        QCOMPARE(histogram.red[255], 2);
+        QCOMPARE(histogram.red[0], 2);
+        QCOMPARE(histogram.green[255], 2);
+        QCOMPARE(histogram.green[0], 2);
+        QCOMPARE(histogram.blue[255], 2);
+        QCOMPARE(histogram.blue[0], 2);
+        // Rec. 709 luma, as the panel's gray line carries it.
+        QCOMPARE(histogram.luma[255], 1);
+        QCOMPARE(histogram.luma[(2126 * 255) / 10000], 1);
+        QCOMPARE(histogram.luma[(7152 * 255) / 10000], 1);
+        QCOMPARE(histogram.luma[(722 * 255) / 10000], 1);
+
+        QVERIFY(picture::histogram(dir.filePath("nothing-here.png")).empty());
+    }
+
     void aPhonesPortraitClipIsTall() {
         // Stored on its side with a display matrix, as a phone writes it.
         QTemporaryDir state;

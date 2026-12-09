@@ -77,6 +77,7 @@ class Backend : public QObject {
     Q_PROPERTY(QVariantList chapters READ chapters NOTIFY infoChanged)
     Q_PROPERTY(QString chapterTitle READ chapterTitle NOTIFY chapterChanged)
     Q_PROPERTY(QVariantList info READ info NOTIFY infoChanged)
+    Q_PROPERTY(QVariantList histogram READ histogram NOTIFY histogramChanged)
     Q_PROPERTY(int playlistIndex READ playlistIndex NOTIFY playlistChanged)
     Q_PROPERTY(int playlistCount READ playlistCount NOTIFY playlistChanged)
     Q_PROPERTY(QStringList playlist READ playlist NOTIFY playlistChanged)
@@ -140,6 +141,7 @@ public:
     QVariantList chapters() const { return m_chapters; }
     QString chapterTitle() const { return m_chapterTitle; }
     QVariantList info() const { return m_info; }
+    QVariantList histogram() const { return m_histogram; }
     qint64 resumedAt() const { return m_resumedAt; }
     int playlistIndex() const { return m_index; }
     int playlistCount() const { return int(m_playlist.size()); }
@@ -248,6 +250,8 @@ signals:
     void tracksChanged();
     void chapterChanged();
     void infoChanged();
+    // The picture's histogram, once it has been counted.
+    void histogramChanged();
     void playlistChanged();
     void previewsChanged();
     void pictureChanged();
@@ -277,6 +281,7 @@ private:
     void loadPicture(const QString &item);
     void readPicture();
     void onPictureRead(const picture::Info &info, quint64 generation, int revision);
+    void onPictureHistogram(const picture::Histogram &histogram, quint64 generation, int revision);
     void clear();
     void resetFile();
     void copyFrame();
@@ -393,6 +398,7 @@ private:
     std::vector<std::pair<qint64, QString>> m_chapterList;
     QString m_chapterTitle;
     QVariantList m_info;
+    QVariantList m_histogram;
 
     bool m_picture = false;
     picture::Info m_pictureInfo;
