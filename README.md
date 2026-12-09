@@ -24,6 +24,18 @@ Pictures are decoded by Qt's image plugins, off the main thread: JPEG, PNG, WebP
 
 Videos play through ffmpeg: Qt Multimedia's FFmpeg backend decodes, on the GPU where it can, and the `ffmpeg` and `ffprobe` tools read chapters and track details, make the scrub previews, read subtitles, and grab exact frames.
 
+## Added in this fork
+
+Two picture features on top of upstream Omaview, both following the theme and the Omarchy language, right-to-left layouts included, and both covered by `bin/test`.
+
+### Open with…, from a right click
+
+Right-clicking the picture, or `Ctrl+Shift+O`, shows a menu of the picture programs installed, read from the session's desktop entries each time it opens, so a program installed a moment ago is listed without a restart. **PhotoCraft leads the list**; the others follow by name. Browsers, PDF viewers and office suites are left out, KDE's hidden per-format launchers are gathered under the program they belong to (so Krita is listed once, even though its own entry lists no common picture type), and the picture on screen is handed to the chosen program.
+
+### Metadata and histogram from the right edge
+
+The pointer at the right edge of the window slides in a dark side panel with the picture's metadata — file, format, dimensions, size, date taken, camera, lens and exposure — and a 256-bin histogram of the red, green and blue channels and their luma, drawn as line graphs in the style of Lumina. The panel stays while the pointer is over it and leaves when it moves away; `D` pins it, and its `×` dismisses it until the pointer comes back. The histogram is counted off the GUI thread from a copy scaled down to fit in memory, so a large photo costs little and the window stays responsive.
+
 ## Command line
 
 `omaview photo.jpg` (or `omaview open photo.jpg`) opens a file with the others in its folder to step through. A photo's folder brings its pictures and videos, a song's its songs and videos, and a video's everything, but songs and pictures never mix: an album doesn't show its cover as a track. Several files given at once are the playlist, in that order. A folder (`omaview ~/Pictures`) opens as the grid of its pictures and videos, or of its songs and videos when it holds more songs than pictures, as an album with its cover does.
