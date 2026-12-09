@@ -55,7 +55,8 @@ ApplicationWindow {
         { keys: "R  Shift+R", action: qsTr("Turn right or left") },
         { keys: "Space", action: qsTr("Pause or play an animation") },
         { keys: "Ctrl+P", action: qsTr("Print") },
-        { keys: "E", action: qsTr("Edit in Omasnap") }
+        { keys: "E", action: qsTr("Edit in Omasnap") },
+        { keys: "Ctrl+Shift+O", action: qsTr("Open with another program") }
     ]
     readonly property var videoShortcuts: [
         { keys: "Space", action: qsTr("Play or pause") },
@@ -130,6 +131,15 @@ ApplicationWindow {
         levelOsd.message = text
         levelOsd.shown = true
         levelTimer.restart()
+    }
+    // Hands the picture to another program, its menu opening at the point
+    // the pointer is, or the middle when a key asked.
+    function openWithAt(x, y) {
+        // A program installed a moment ago is listed without a restart.
+        imageApps.refresh()
+        openWith.wantedX = x
+        openWith.wantedY = y
+        openWith.open()
     }
 
     // The window opens at the picture's or the video's shape, as large as
@@ -416,6 +426,12 @@ ApplicationWindow {
     }
     Shortcut { sequence: "Ctrl+Z"; onActivated: backend.undoTrash() }
     Shortcut { sequence: "Ctrl+O"; onActivated: backend.openDialog() }
+    // The keyboard's way to the right click's menu, at the middle.
+    Shortcut {
+        sequence: "Ctrl+Shift+O"
+        enabled: win.picture
+        onActivated: win.openWithAt(root.width / 2, root.height / 2)
+    }
     Shortcut {
         sequence: "Ctrl+M"
         enabled: backend.playlistCount > 0
@@ -645,6 +661,12 @@ ApplicationWindow {
             enabled: !backend.hasMedia
             onTapped: backend.openDialog()
         }
+        // A right click on the picture offers the programs that open it.
+        TapHandler {
+            acceptedButtons: Qt.RightButton
+            enabled: win.picture && backend.error === "" && !win.gridShown
+            onTapped: (point, button) => win.openWithAt(point.position.x, point.position.y)
+        }
         // The wheel is the volume; over a picture it zooms instead.
         WheelHandler {
             enabled: win.playable
@@ -835,6 +857,77 @@ ApplicationWindow {
                 opacity: 0
                 Component.onCompleted: opacity = 1
                 Behavior on opacity { NumberAnimation { duration: 150 } }
+            }
+        }
+
+        // Right-clicking the picture, or Ctrl+Shift+O, hands it to one of the
+        // picture programs installed. PhotoCraft leads the list.
+        Menu {
+            id: openWith
+            objectName: "openWith"
+            property real wantedX: 0
+            property real wantedY: 0
+            // At the point asked for, kept inside the window, and no taller
+            // than it: the rest scroll into view.
+            x: Math.max(8, Math.min(wantedX, root.width - width - 8))
+            y: Math.max(8, Math.min(wantedY, root.height - height - 8))
+            height: Math.min(implicitHeight, root.height - 16)
+            background: Rectangle {
+                // The style's own background gives the menu its width; this
+                // one keeps that, wide enough for a program's full name.
+                implicitWidth: 280
+                color: theme.background
+                border.color: theme.colors.selection
+                radius: theme.radius
+            }
+            MenuItem {
+                id: openWithHeader
+                text: qsTr("Open with…")
+                enabled: false
+                height: 40
+                // A popup doesn't inherit the window's mirroring, so each
+                // item opts in for right-to-left languages.
+                LayoutMirroring.enabled: win.rightToLeft
+                LayoutMirroring.childrenInherit: true
+                // The theme's own hint color is too faint for the menu's
+                // only label, so the header names itself in the accent.
+                contentItem: Text {
+                    text: openWithHeader.text
+                    color: theme.accent
+                    font.bold: true
+                    font.pixelSize: 14
+                    horizontalAlignment: Text.AlignLeft
+                    verticalAlignment: Text.AlignVCenter
+                    elide: Text.ElideRight
+                }
+            }
+            MenuSeparator { visible: imageApps.apps.length > 0 }
+            Instantiator {
+                model: imageApps.apps
+                delegate: MenuItem {
+                    required property var modelData
+                    objectName: "openWithItem"
+                    text: modelData.name
+                    LayoutMirroring.enabled: win.rightToLeft
+                    LayoutMirroring.childrenInherit: true
+                    onTriggered: {
+                        openWith.close()
+                        if (imageApps.open(modelData.index, backend.pictureSource))
+                            win.showMessage(qsTr("Opened in %1").arg(modelData.name))
+                        else
+                            win.showMessage(qsTr("%1 could not be started.").arg(modelData.name))
+                    }
+                }
+                onObjectAdded: (index, object) => openWith.insertItem(index + 2, object)
+                onObjectRemoved: (index, object) => openWith.removeItem(object)
+            }
+            MenuItem {
+                objectName: "noImagePrograms"
+                visible: imageApps.apps.length === 0
+                enabled: false
+                LayoutMirroring.enabled: win.rightToLeft
+                LayoutMirroring.childrenInherit: true
+                text: qsTr("No image programs found.")
             }
         }
     }

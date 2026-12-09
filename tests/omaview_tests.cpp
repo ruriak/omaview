@@ -28,6 +28,7 @@
 #include "exif.h"
 #include "fixtures.h"
 #include "frames.h"
+#include "imageapps.h"
 #include "mpris.h"
 #include "picture.h"
 #include "playlist.h"
@@ -683,6 +684,101 @@ private slots:
         QCOMPARE(formatTime(-1.5), QString("0:00:00.000"));
         QCOMPARE(formatTime(std::numeric_limits<double>::quiet_NaN()), QString("0:00:00.000"));
         QCOMPARE(formatTime(1e20), formatTime(1e12));
+    }
+
+    // Open with
+
+    void imageProgramsAreListed() {
+        QTemporaryDir apps;
+        const QString folder = apps.path();
+        // The desktop entries a session has: a PhotoCraft whose launcher
+        // writes no MimeType, a GIMP and a Krita with their Krita's
+        // per-format launchers, and the programs that are not picture ones.
+        QVERIFY(write(folder + "/photocraft.desktop",
+                      "[Desktop Entry]\nType=Application\nName=PhotoCraft\n"
+                      "Exec=\"/bin/sh\" -c true %F\n"
+                      "Categories=Graphics;2DGraphics;RasterGraphics;Photography;\n"));
+        QVERIFY(write(folder + "/gimp.desktop",
+                      "[Desktop Entry]\nType=Application\nName=GNU Image Manipulation Program\n"
+                      "Name[da]=Billedværktøjet\nExec=/bin/sh -c true %U\n"
+                      "MimeType=image/png;application/pdf;\n"
+                      "Categories=Graphics;2DGraphics;RasterGraphics;GTK;\n"));
+        QVERIFY(write(folder + "/krita.desktop",
+                      "[Desktop Entry]\nType=Application\nName=Krita\nExec=/bin/sh -c true %f\n"
+                      "MimeType=application/x-krita;\nCategories=Qt;KDE;Graphics;2DGraphics;RasterGraphics;\n"));
+        QVERIFY(write(folder + "/krita_png.desktop",
+                      "[Desktop Entry]\nType=Application\nName=Krita\nExec=/bin/sh -c true %f\n"
+                      "MimeType=image/png;\nCategories=Qt;KDE;Office;Graphics;\n"));
+        QVERIFY(write(folder + "/lumina.desktop",
+                      "[Desktop Entry]\nType=Application\nName=Lumina\nExec=/bin/sh -c true %f\n"
+                      "MimeType=image/png;\nCategories=Graphics;Viewer;\n"));
+        QVERIFY(write(folder + "/editor.desktop",
+                      "[Desktop Entry]\nType=Application\nName=Text Editor\nExec=/bin/sh -c true %f\n"
+                      "MimeType=text/plain;\nCategories=Utility;TextEditor;\n"));
+        QVERIFY(write(folder + "/browser.desktop",
+                      "[Desktop Entry]\nType=Application\nName=Browser\nExec=/bin/sh -c true %U\n"
+                      "MimeType=image/png;\nCategories=Network;WebBrowser;\n"));
+        QVERIFY(write(folder + "/documents.desktop",
+                      "[Desktop Entry]\nType=Application\nName=Document Viewer\nExec=/bin/sh -c true %U\n"
+                      "MimeType=image/png;\nCategories=GNOME;GTK;Office;Viewer;Graphics;2DGraphics;\n"));
+        QVERIFY(write(folder + "/hidden.desktop",
+                      "[Desktop Entry]\nType=Application\nName=Hidden\nNoDisplay=true\nExec=/bin/sh -c true %f\n"
+                      "MimeType=image/png;\nCategories=Graphics;Viewer;\n"));
+        // The toolstrip opens no file of its own, so it can't open the one shown.
+        QVERIFY(write(folder + "/companion.desktop",
+                      "[Desktop Entry]\nType=Application\nName=PhotoCraft Companion\nExec=/bin/sh -c true\n"
+                      "Categories=Graphics;2DGraphics;RasterGraphics;Photography;\n"));
+        QVERIFY(write(folder + "/missing.desktop",
+                      "[Desktop Entry]\nType=Application\nName=Missing\nExec=/nowhere/at/all %f\n"
+                      "MimeType=image/png;\nCategories=Graphics;Viewer;\n"));
+        QVERIFY(write(folder + "/omaview.desktop",
+                      "[Desktop Entry]\nType=Application\nName=Media Viewer\nExec=/bin/sh -c true %f\n"
+                      "MimeType=image/png;\nCategories=Graphics;Viewer;\n"));
+
+        QStringList names;
+        for (const imageapps::App &app : imageapps::scan({folder}, QStringLiteral("en")))
+            names << app.name;
+        // PhotoCraft first, then the rest by name, each program once.
+        QCOMPARE(names, QStringList({"PhotoCraft", "GNU Image Manipulation Program", "Krita", "Lumina"}));
+
+        names.clear();
+        for (const imageapps::App &app : imageapps::scan({folder}, QStringLiteral("da")))
+            names << app.name;
+        QVERIFY(names.contains("Billedværktøjet"));
+    }
+
+    void imageProgramsOpenThePicture() {
+        QTemporaryDir apps;
+        const QString folder = apps.path();
+        const QString script = folder + "/record.sh";
+        const QString got = folder + "/opened-with.txt";
+        QVERIFY(write(script, "#!/bin/sh\nprintf '%s' \"$1\" > " + got.toUtf8() + "\n"));
+        QVERIFY(QFile::setPermissions(script, QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner));
+        QVERIFY(write(folder + "/photocraft.desktop",
+                      "[Desktop Entry]\nType=Application\nName=PhotoCraft\n"
+                      "Exec=\"" + script.toUtf8() + "\" %F\n"
+                      "Categories=Graphics;2DGraphics;RasterGraphics;Photography;\n"));
+        ImageApps installed(QStringList{folder});
+        QCOMPARE(installed.apps().size(), 1);
+        const QString picture = m_home.filePath("photos/photo.jpg");
+        QVERIFY(installed.open(0, QUrl::fromLocalFile(picture)));
+        QTRY_VERIFY_WITH_TIMEOUT(QFileInfo::exists(got), 10000);
+        QFile opened(got);
+        QVERIFY(opened.open(QIODevice::ReadOnly));
+        QCOMPARE(QString::fromUtf8(opened.readAll()), picture);
+    }
+
+    void imageProgramsGetTheFile() {
+        imageapps::App app;
+        app.name = "PhotoCraft";
+        app.icon = "ai.storyteller.photocraft";
+        app.desktop = "/apps/photocraft.desktop";
+        app.exec = "\"/opt/Photo Craft/photocraft\" --open %f %i %c %k %% %x --uri %u";
+        const QUrl file = QUrl::fromLocalFile("/pictures/a b.png");
+        QCOMPARE(imageapps::command(app, file),
+                 QStringList({"/opt/Photo Craft/photocraft", "--open", "/pictures/a b.png", "--icon",
+                              "ai.storyteller.photocraft", "PhotoCraft", "/apps/photocraft.desktop", "%", "--uri",
+                              file.toString()}));
     }
 
     void framesAreExact() {

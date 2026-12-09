@@ -18,6 +18,7 @@
 
 #include "backend.h"
 #include "filepicker.h"
+#include "imageapps.h"
 #include "inhibit.h"
 #include "theme.h"
 #include "fixtures.h"
@@ -73,6 +74,7 @@ class UiTests : public QObject {
         std::unique_ptr<Theme> theme;
         std::unique_ptr<FakePicker> picker;
         std::unique_ptr<Backend> backend;
+        std::unique_ptr<ImageApps> apps;
         std::unique_ptr<IdleInhibitor> idle;
         std::unique_ptr<QQmlApplicationEngine> engine;
         QQuickWindow *window = nullptr;
@@ -82,6 +84,7 @@ class UiTests : public QObject {
     std::unique_ptr<Window> open(const QString &state) {
         auto w = std::make_unique<Window>();
         QDir().mkpath(state);
+        QDir().mkpath(state + "/applications");
         w->translator = std::make_unique<Translator>(state + "/language");
         QCoreApplication::installTranslator(w->translator.get());
         w->theme = std::make_unique<Theme>(state);
@@ -92,6 +95,7 @@ class UiTests : public QObject {
         options.picker = w->picker.get();
         options.previewDelayMs = 0;
         w->backend = std::make_unique<Backend>(options);
+        w->apps = std::make_unique<ImageApps>(QStringList{state + "/applications"});
         w->idle = std::make_unique<IdleInhibitor>();
         w->engine = std::make_unique<QQmlApplicationEngine>();
         auto *warnings = &w->warnings;
@@ -102,6 +106,7 @@ class UiTests : public QObject {
         w->engine->rootContext()->setContextProperty("translator", w->translator.get());
         w->engine->rootContext()->setContextProperty("theme", w->theme.get());
         w->engine->rootContext()->setContextProperty("backend", w->backend.get());
+        w->engine->rootContext()->setContextProperty("imageApps", w->apps.get());
         w->engine->rootContext()->setContextProperty("idle", w->idle.get());
         w->engine->addImageProvider("thumbnail", new ThumbnailProvider);
         w->engine->load(QUrl("qrc:/Main.qml"));
@@ -621,6 +626,87 @@ private slots:
         QCOMPARE(w->window->property("shortcutList").toList().value(1).toMap().value("action").toString(),
                  QString("Previous or next file"));
         shot(w.get(), "12-picture-keys");
+        QVERIFY2(w->warnings.isEmpty(), qPrintable(w->warnings.join('\n')));
+        close(w);
+    }
+
+    void thePictureOpensInAnotherProgram() {
+        // The programs this session has, in a folder of its own, with the
+        // launcher entry PhotoCraft's own has: no MimeType at all.
+        const QString state = m_dir.filePath("open-with");
+        QVERIFY(QDir().mkpath(state + "/applications"));
+        QVERIFY(write(state + "/applications/photocraft.desktop",
+                      "[Desktop Entry]\nType=Application\nName=PhotoCraft\n"
+                      "Exec=/bin/sh -c true %F\n"
+                      "Categories=Graphics;2DGraphics;RasterGraphics;Photography;\n"));
+        QVERIFY(write(state + "/applications/gimp.desktop",
+                      "[Desktop Entry]\nType=Application\nName=GNU Image Manipulation Program\n"
+                      "Exec=/bin/sh -c true %U\nMimeType=image/png;\n"
+                      "Categories=Graphics;2DGraphics;RasterGraphics;\n"));
+        const QString photo = m_dir.filePath("open-with-photo.png");
+        QImage image(320, 240, QImage::Format_RGB32);
+        image.fill(Qt::darkCyan);
+        QVERIFY(image.save(photo));
+
+        auto w = open(state);
+        QVERIFY(w->window);
+        QVERIFY(QTest::qWaitForWindowExposed(w->window));
+        w->window->requestActivate();
+        QVERIFY(QTest::qWaitForWindowActive(w->window));
+        w->backend->open({photo});
+        auto *view = find<QQuickItem>(w.get(), "pictureView");
+        QTRY_VERIFY(view->property("ready").toBool());
+
+        // A right click on the picture opens the menu at the pointer.
+        QTest::mouseClick(w->window, Qt::RightButton, Qt::NoModifier,
+                          QPoint(w->window->width() / 2, w->window->height() / 2));
+        auto *menu = find<QObject>(w.get(), "openWith");
+        QTRY_VERIFY(menu->property("opened").toBool());
+        QTRY_COMPARE(menu->findChildren<QQuickItem *>("openWithItem").size(), 2);
+        const auto listed = menu->findChildren<QQuickItem *>("openWithItem");
+        // PhotoCraft leads, the rest follow by name.
+        QCOMPARE(listed.value(0)->property("text").toString(), QString("PhotoCraft"));
+        QCOMPARE(listed.value(1)->property("text").toString(), QString("GNU Image Manipulation Program"));
+        // The menu animates in; the shot is of it once it has.
+        QTest::qWait(300);
+        shot(w.get(), "14-open-with");
+        QTest::keyClick(w->window, Qt::Key_Escape);
+        QTRY_VERIFY(!menu->property("opened").toBool());
+        // The Material popup animates out, and a popup still going away
+        // ignores being opened again.
+        QTRY_VERIFY(!menu->property("visible").toBool());
+
+        // The keyboard reaches the same menu; Escape puts it away.
+        QTest::keyClick(w->window, Qt::Key_O, Qt::ControlModifier | Qt::ShiftModifier);
+        QTRY_VERIFY(menu->property("opened").toBool());
+        QTest::keyClick(w->window, Qt::Key_Escape);
+        QTRY_VERIFY(!menu->property("opened").toBool());
+        QVERIFY2(w->warnings.isEmpty(), qPrintable(w->warnings.join('\n')));
+        close(w);
+    }
+
+    void aMenuWithNothingInstalledSaysSo() {
+        const QString state = m_dir.filePath("open-with-none");
+        const QString photo = m_dir.filePath("open-with-none-photo.png");
+        QImage image(320, 240, QImage::Format_RGB32);
+        image.fill(Qt::darkMagenta);
+        QVERIFY(image.save(photo));
+        auto w = open(state);
+        QVERIFY(w->window);
+        QVERIFY(QTest::qWaitForWindowExposed(w->window));
+        w->window->requestActivate();
+        QVERIFY(QTest::qWaitForWindowActive(w->window));
+        w->backend->open({photo});
+        auto *view = find<QQuickItem>(w.get(), "pictureView");
+        QTRY_VERIFY(view->property("ready").toBool());
+
+        QTest::keyClick(w->window, Qt::Key_O, Qt::ControlModifier | Qt::ShiftModifier);
+        auto *menu = find<QObject>(w.get(), "openWith");
+        QTRY_VERIFY(menu->property("opened").toBool());
+        auto *none = menu->findChild<QQuickItem *>("noImagePrograms");
+        QVERIFY(none);
+        QTRY_VERIFY(none->isVisible());
+        QTest::keyClick(w->window, Qt::Key_Escape);
         QVERIFY2(w->warnings.isEmpty(), qPrintable(w->warnings.join('\n')));
         close(w);
     }

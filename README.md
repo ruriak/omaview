@@ -51,6 +51,7 @@ The keys mean what fits what's shown: the arrows step through pictures and seek 
 | `Space` | Pause or play an animation |
 | `Ctrl+P` | Print, to the default printer |
 | `E` | Edit in Omasnap |
+| Right-click / `Ctrl+Shift+O` | Open with another picture program, PhotoCraft first |
 
 ### Videos and music
 
