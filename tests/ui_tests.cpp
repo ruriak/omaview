@@ -667,16 +667,25 @@ private slots:
         // PhotoCraft leads, the rest follow by name.
         QCOMPARE(listed.value(0)->property("text").toString(), QString("PhotoCraft"));
         QCOMPARE(listed.value(1)->property("text").toString(), QString("GNU Image Manipulation Program"));
-        // The highlighted program -- under the pointer, or reached with the
-        // arrows, which the offscreen platform's popup leaves as the only way
-        // in -- takes the theme's selection colour, so the menu says where a
-        // click would land.
+        // The program under the pointer takes the theme's selection colour,
+        // so the menu says where a click would land.
         auto *highlight = listed.value(0)->findChild<QQuickItem *>("openWithHighlight");
         QVERIFY(highlight);
-        QCOMPARE(highlight->property("color").value<QColor>(), QColor(Qt::transparent));
-        QTest::keyClick(w->window, Qt::Key_Down);
-        QTRY_COMPARE(highlight->property("color").value<QColor>(),
-                     w->theme->colors().value("selection").value<QColor>());
+        auto *second = listed.value(1)->findChild<QQuickItem *>("openWithHighlight");
+        QVERIFY(second);
+        const QColor selection = w->theme->colors().value("selection").value<QColor>();
+        // Over a program, it lights; over another, the light moves with it.
+        QWindow *menuWindow = listed.value(0)->window();
+        QVERIFY(menuWindow);
+        auto middleOf = [](QQuickItem *item) {
+            return item->mapToScene(QPointF(item->width() / 2, item->height() / 2)).toPoint();
+        };
+        QTest::mouseMove(menuWindow, middleOf(listed.value(1)));
+        QTRY_COMPARE(second->property("color").value<QColor>(), selection);
+        QTRY_COMPARE(highlight->property("color").value<QColor>(), QColor(Qt::transparent));
+        QTest::mouseMove(menuWindow, middleOf(listed.value(0)));
+        QTRY_COMPARE(highlight->property("color").value<QColor>(), selection);
+        QTRY_COMPARE(second->property("color").value<QColor>(), QColor(Qt::transparent));
         // The menu animates in; the shot is of it once it has.
         QTest::qWait(300);
         shot(w.get(), "14-open-with");
@@ -686,10 +695,11 @@ private slots:
         // ignores being opened again.
         QTRY_VERIFY(!menu->property("visible").toBool());
 
-        // The keyboard reaches the same menu; Escape puts it away.
+        // The keyboard reaches the same menu; a click hands the picture over
+        // and puts the menu away. The shutter is silent with the tests' audio.
         QTest::keyClick(w->window, Qt::Key_O, Qt::ControlModifier | Qt::ShiftModifier);
         QTRY_VERIFY(menu->property("opened").toBool());
-        QTest::keyClick(w->window, Qt::Key_Escape);
+        QTest::mouseClick(w->window, Qt::LeftButton, Qt::NoModifier, middleOf(listed.value(0)));
         QTRY_VERIFY(!menu->property("opened").toBool());
         QVERIFY2(w->warnings.isEmpty(), qPrintable(w->warnings.join('\n')));
         close(w);

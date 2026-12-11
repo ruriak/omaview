@@ -1546,6 +1546,33 @@ void Backend::edit() {
         emit notice(tr("%1 could not be started.").arg(name));
 }
 
+void Backend::playShutter() {
+    // The tests' silent backend stays silent, and a machine without the
+    // sound theme simply has no click.
+    if (!m_options.audio)
+        return;
+    static const QStringList sounds{
+        QStringLiteral("/usr/share/sounds/freedesktop/stereo/camera-shutter.oga"),
+        QStringLiteral("/usr/share/sounds/freedesktop/stereo/camera-shutter.ogg"),
+    };
+    QString sound;
+    for (const QString &path : sounds) {
+        if (QFileInfo::exists(path)) {
+            sound = path;
+            break;
+        }
+    }
+    if (sound.isEmpty())
+        return;
+    // Played by PipeWire's own player, as the volume boost is: a picture
+    // never opens an audio device of its own.
+    for (const char *player : {"pw-play", "paplay"}) {
+        const QString tool = QStandardPaths::findExecutable(player);
+        if (!tool.isEmpty() && QProcess::startDetached(tool, {sound}))
+            break;
+    }
+}
+
 void Backend::rotate(int degrees) {
     if (!m_picture)
         return;

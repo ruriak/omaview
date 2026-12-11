@@ -1099,23 +1099,29 @@ ApplicationWindow {
                     required property var modelData
                     objectName: "openWithItem"
                     text: modelData.name
+                    hoverEnabled: true
                     LayoutMirroring.enabled: win.rightToLeft
                     LayoutMirroring.childrenInherit: true
-                    // Material's own tint all but vanishes on this dark menu,
-                    // so the program under the pointer, or reached from the
-                    // keyboard, takes the theme's selection colour.
+                    // The program under the pointer, or reached from the
+                    // keyboard, takes the theme's selection colour. Material's
+                    // own tint all but vanishes on this dark menu, and its
+                    // highlighted state alone isn't enough here, so the
+                    // pointer is watched on the item itself.
+                    HoverHandler { id: programHover }
                     background: Rectangle {
                         objectName: "openWithHighlight"
                         implicitWidth: 200
                         implicitHeight: 40
                         radius: Math.min(4, theme.radius)
-                        color: programItem.highlighted ? theme.colors.selection : "transparent"
+                        color: programHover.hovered || programItem.hovered || programItem.highlighted
+                               ? theme.colors.selection : "transparent"
                     }
                     onTriggered: {
                         openWith.close()
-                        if (imageApps.open(modelData.index, backend.pictureSource))
+                        if (imageApps.open(modelData.index, backend.pictureSource)) {
+                            backend.playShutter()
                             win.showMessage(qsTr("Opened in %1").arg(modelData.name))
-                        else
+                        } else
                             win.showMessage(qsTr("%1 could not be started.").arg(modelData.name))
                     }
                 }

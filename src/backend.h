@@ -197,6 +197,8 @@ public:
     Q_INVOKABLE void copy();
     Q_INVOKABLE void saveFrame();
     Q_INVOKABLE void edit();
+    // The camera's click as a picture is handed over, from the sound theme.
+    Q_INVOKABLE void playShutter();
     // Turns the picture as it shows, by quarter turns; the file is never
     // changed.
     Q_INVOKABLE void rotate(int degrees);
