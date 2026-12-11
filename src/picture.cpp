@@ -28,6 +28,8 @@ QJsonObject Info::toJson() const {
                        {"animated", animated},   {"transparent", transparent}};
     if (exif.taken.isValid())
         object.insert("taken", exif.taken.toString(Qt::ISODate));
+    if (!exif.creator.isEmpty())
+        object.insert("creator", exif.creator);
     if (!exif.camera().isEmpty())
         object.insert("camera", exif.camera());
     if (!exif.lens.isEmpty())

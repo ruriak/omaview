@@ -14,6 +14,7 @@ struct Tags {
     QString make;
     QString model;
     QString lens;
+    QString creator;        // Artist, the name the camera was told to write
     double exposure = 0;    // seconds
     double aperture = 0;    // the f-number
     double focalLength = 0; // millimetres

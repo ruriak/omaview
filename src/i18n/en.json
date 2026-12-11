@@ -37,6 +37,7 @@
   "Could not read the subtitles in %1.": "Could not read the subtitles in %1.",
   "Could not save the frame: %1": "Could not save the frame: %1",
   "Could not save this frame.": "Could not save this frame.",
+  "Creator": "Creator",
   "Dimensions": "Dimensions",
   "Duration": "Duration",
   "Edit": "Edit",

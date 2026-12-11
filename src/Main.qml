@@ -1095,11 +1095,22 @@ ApplicationWindow {
             Instantiator {
                 model: imageApps.apps
                 delegate: MenuItem {
+                    id: programItem
                     required property var modelData
                     objectName: "openWithItem"
                     text: modelData.name
                     LayoutMirroring.enabled: win.rightToLeft
                     LayoutMirroring.childrenInherit: true
+                    // Material's own tint all but vanishes on this dark menu,
+                    // so the program under the pointer, or reached from the
+                    // keyboard, takes the theme's selection colour.
+                    background: Rectangle {
+                        objectName: "openWithHighlight"
+                        implicitWidth: 200
+                        implicitHeight: 40
+                        radius: Math.min(4, theme.radius)
+                        color: programItem.highlighted ? theme.colors.selection : "transparent"
+                    }
                     onTriggered: {
                         openWith.close()
                         if (imageApps.open(modelData.index, backend.pictureSource))

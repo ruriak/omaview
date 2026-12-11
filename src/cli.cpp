@@ -58,6 +58,8 @@ int pictureInfo(const QString &path, bool json) {
     const exif::Tags &exif = info.exif;
     if (exif.taken.isValid())
         print(stdout, "  Taken     " + exif.taken.toString("yyyy-MM-dd HH:mm:ss"));
+    if (!exif.creator.isEmpty())
+        print(stdout, "  Creator   " + exif.creator);
     if (!exif.camera().isEmpty())
         print(stdout, "  Camera    " + exif.camera());
     if (!exif.lens.isEmpty())

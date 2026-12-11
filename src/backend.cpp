@@ -1226,6 +1226,7 @@ void Backend::buildPictureInfo(Row row) {
     if (exif.taken.isValid())
         row(tr("Taken"), join({locale.toString(exif.taken.date(), QLocale::LongFormat),
                                locale.toString(exif.taken.time(), QLocale::ShortFormat)}));
+    row(tr("Creator"), exif.creator);
     row(tr("Camera"), exif.camera());
     row(tr("Lens"), exif.lens);
     QStringList exposure;

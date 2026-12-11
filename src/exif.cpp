@@ -175,8 +175,8 @@ QByteArray chunk(QFile &file, bool webp) {
 }  // namespace
 
 bool Tags::empty() const {
-    return !taken.isValid() && make.isEmpty() && model.isEmpty() && lens.isEmpty() && exposure <= 0
-           && aperture <= 0 && focalLength <= 0 && focal35 <= 0 && iso <= 0;
+    return !taken.isValid() && make.isEmpty() && model.isEmpty() && lens.isEmpty() && creator.isEmpty()
+           && exposure <= 0 && aperture <= 0 && focalLength <= 0 && focal35 <= 0 && iso <= 0;
 }
 
 QString Tags::camera() const {
@@ -199,6 +199,10 @@ Tags parse(const QByteArray &tiff) {
     QHash<quint16, Entry> photo;
     if (const Entry exifIfd = image.value(0x8769); exifIfd.type == 4 || exifIfd.type == 13)
         photo = entries(reader, reader.u32(exifIfd.value));
+    // Artist belongs in the image's own IFD; a few tools put it in the EXIF one.
+    tags.creator = text(reader, image, 0x013B);
+    if (tags.creator.isEmpty())
+        tags.creator = text(reader, photo, 0x013B);
     auto whole = [](double v) {
         return v > 0 && v <= std::numeric_limits<int>::max() ? int(v) : 0;
     };

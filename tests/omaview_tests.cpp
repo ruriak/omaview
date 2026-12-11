@@ -51,7 +51,8 @@ bool writePhoto(const QString &path, QSize stored, quint16 orientation) {
     using namespace fixtures;
     QImage image(stored, QImage::Format_RGB32);
     image.fill(Qt::darkCyan);
-    return write(path, jpegWithExif(image, {ascii(0x010F, "Canon"), ascii(0x0110, "Canon EOS R5"), shortTag(0x0112, orientation)},
+    return write(path, jpegWithExif(image, {ascii(0x010F, "Canon"), ascii(0x0110, "Canon EOS R5"), ascii(0x013B, "Ana Ribeiro"),
+                                            shortTag(0x0112, orientation)},
                                     {rational(0x829A, 1, 250), rational(0x829D, 28, 10), shortTag(0x8827, 400),
                                      ascii(0x9003, "2026:07:14 18:30:05"), rational(0x920A, 50, 1),
                                      shortTag(0xA405, 50), ascii(0xA434, "RF50mm F1.8 STM")}));
@@ -406,6 +407,7 @@ private slots:
     void exifIsRead() {
         const exif::Tags tags = exif::read(m_picture);
         QCOMPARE(tags.camera(), QString("Canon EOS R5"));
+        QCOMPARE(tags.creator, QString("Ana Ribeiro"));
         QCOMPARE(tags.lens, QString("RF50mm F1.8 STM"));
         QCOMPARE(tags.exposure, 1.0 / 250);
         QCOMPARE(tags.aperture, 2.8);
@@ -553,6 +555,7 @@ private slots:
         for (const QVariant &row : backend.info())
             rows << row.toMap().value("label").toString() + ": " + row.toMap().value("value").toString();
         QVERIFY2(rows.contains("Camera: Canon EOS R5"), qPrintable(rows.join('\n')));
+        QVERIFY2(rows.contains("Creator: Ana Ribeiro"), qPrintable(rows.join('\n')));
         QVERIFY2(rows.contains("Exposure: 1/250 s · f/2.8 · ISO 400 · 50 mm"), qPrintable(rows.join('\n')));
         QVERIFY(rows.contains("Dimensions: 400 × 600 · 0.2 MP"));
 

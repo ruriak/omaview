@@ -667,6 +667,16 @@ private slots:
         // PhotoCraft leads, the rest follow by name.
         QCOMPARE(listed.value(0)->property("text").toString(), QString("PhotoCraft"));
         QCOMPARE(listed.value(1)->property("text").toString(), QString("GNU Image Manipulation Program"));
+        // The highlighted program -- under the pointer, or reached with the
+        // arrows, which the offscreen platform's popup leaves as the only way
+        // in -- takes the theme's selection colour, so the menu says where a
+        // click would land.
+        auto *highlight = listed.value(0)->findChild<QQuickItem *>("openWithHighlight");
+        QVERIFY(highlight);
+        QCOMPARE(highlight->property("color").value<QColor>(), QColor(Qt::transparent));
+        QTest::keyClick(w->window, Qt::Key_Down);
+        QTRY_COMPARE(highlight->property("color").value<QColor>(),
+                     w->theme->colors().value("selection").value<QColor>());
         // The menu animates in; the shot is of it once it has.
         QTest::qWait(300);
         shot(w.get(), "14-open-with");
