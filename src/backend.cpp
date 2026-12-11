@@ -1212,37 +1212,33 @@ void Backend::buildPictureInfo(Row row) {
     if (info.format.isEmpty())
         return;
     const QLocale locale;
-    const QString dimensions = QString("%1 × %2").arg(info.size.width()).arg(info.size.height());
-    const double megapixels = double(info.size.width()) * info.size.height() / 1e6;
     row(tr("Format"), info.format);
-    row(tr("Dimensions"), info.vector || megapixels < 0.1
-                              ? dimensions
-                              : join({dimensions, tr("%1 MP").arg(locale.toString(megapixels, 'f', 1))}));
     if (info.bytes > 0)
         row(tr("Size"), locale.formattedDataSize(info.bytes));
     if (info.animated)
         row(tr("Frames"), locale.toString(info.frames));
+    // The camera's own rows, one fact each, the way Lumina's panel lays them
+    // out; the picture's size leads the panel, above them.
     const exif::Tags &exif = info.exif;
-    if (exif.taken.isValid())
-        row(tr("Taken"), join({locale.toString(exif.taken.date(), QLocale::LongFormat),
-                               locale.toString(exif.taken.time(), QLocale::ShortFormat)}));
-    row(tr("Creator"), exif.creator);
     row(tr("Camera"), exif.camera());
     row(tr("Lens"), exif.lens);
-    QStringList exposure;
-    if (exif.exposure > 0)
-        exposure << tr("%1 s").arg(exif.exposure >= 1 ? locale.toString(exif.exposure, 'g', 3)
-                                                      : QString("1/%1").arg(qRound64(1.0 / exif.exposure)));
-    if (exif.aperture > 0)
-        exposure << "f/" + locale.toString(exif.aperture, 'f', exif.aperture < 10 ? 1 : 0);
+    row(tr("Creator"), exif.creator);
     if (exif.iso > 0)
-        exposure << "ISO " + locale.toString(exif.iso);
+        row(tr("ISO"), locale.toString(exif.iso));
+    if (exif.aperture > 0)
+        row(tr("Aperture"), "f/" + locale.toString(exif.aperture, 'f', exif.aperture < 10 ? 1 : 0));
+    if (exif.exposure > 0)
+        row(tr("Shutter"), exif.exposure >= 1
+                               ? tr("%1 s").arg(locale.toString(exif.exposure, 'g', 3))
+                               : tr("1/%1 s").arg(qRound64(1.0 / exif.exposure)));
     // What a phone's tiny lens is as a 35 mm camera's, which people compare.
     if (exif.focal35 > 0)
-        exposure << tr("%1 mm").arg(locale.toString(exif.focal35));
+        row(tr("Focal length"), tr("%1 mm").arg(locale.toString(exif.focal35)));
     else if (exif.focalLength > 0)
-        exposure << tr("%1 mm").arg(locale.toString(exif.focalLength, 'f', 0));
-    row(tr("Exposure"), join(exposure));
+        row(tr("Focal length"), tr("%1 mm").arg(locale.toString(exif.focalLength, 'f', 0)));
+    if (exif.taken.isValid())
+        row(tr("Captured"), join({locale.toString(exif.taken.date(), QLocale::LongFormat),
+                                  locale.toString(exif.taken.time(), QLocale::ShortFormat)}));
 }
 
 void Backend::applyVolume() {

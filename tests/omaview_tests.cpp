@@ -556,8 +556,11 @@ private slots:
             rows << row.toMap().value("label").toString() + ": " + row.toMap().value("value").toString();
         QVERIFY2(rows.contains("Camera: Canon EOS R5"), qPrintable(rows.join('\n')));
         QVERIFY2(rows.contains("Creator: Ana Ribeiro"), qPrintable(rows.join('\n')));
-        QVERIFY2(rows.contains("Exposure: 1/250 s · f/2.8 · ISO 400 · 50 mm"), qPrintable(rows.join('\n')));
-        QVERIFY(rows.contains("Dimensions: 400 × 600 · 0.2 MP"));
+        // The exposure's parts are rows of their own, as Lumina's panel has them.
+        QVERIFY2(rows.contains("ISO: 400"), qPrintable(rows.join('\n')));
+        QVERIFY2(rows.contains("Aperture: f/2.8"), qPrintable(rows.join('\n')));
+        QVERIFY2(rows.contains("Shutter: 1/250 s"), qPrintable(rows.join('\n')));
+        QVERIFY2(rows.contains("Focal length: 50 mm"), qPrintable(rows.join('\n')));
 
         // Turned as it shows, by quarter turns either way, and anew for the
         // next picture.

@@ -740,6 +740,10 @@ private slots:
         QTRY_COMPARE(panel->property("opacity").toDouble(), 1.0);
         QTRY_VERIFY(panel->isVisible());
         QVERIFY(findItem(w->window->contentItem(), "metadataValue"));
+        // The picture's size leads the panel, as it does in Lumina's.
+        auto *dimensions = find<QQuickItem>(w.get(), "metadataDimensions");
+        QVERIFY(dimensions);
+        QCOMPARE(dimensions->property("text").toString(), QString("64×48 px"));
         auto *chart = find<QQuickItem>(w.get(), "histogram");
         QVERIFY(chart);
         int channels = 0;

@@ -34,7 +34,7 @@ Right-clicking the picture, or `Ctrl+Shift+O`, shows a menu of the picture progr
 
 ### Metadata and histogram from the right edge
 
-The pointer at the right edge of the window slides in a dark side panel with the picture's metadata — file, format, dimensions, size, date taken, creator, camera, lens and exposure — and a 256-bin histogram of the red, green and blue channels and their luma, drawn as line graphs in the style of Lumina. The panel stays while the pointer is over it and leaves when it moves away; `D` pins it, and its `×` dismisses it until the pointer comes back. The histogram is counted off the GUI thread from a copy scaled down to fit in memory, so a large photo costs little and the window stays responsive.
+The pointer at the right edge of the window slides in a dark side panel laid out the way Lumina's is: the picture's pixel size leads, small and gray, then its metadata as a two-column grid — file, format, size, camera, lens, creator, aperture, shutter, ISO, focal length and the date captured — and a 256-bin histogram of the red, green and blue channels and their luma, drawn as line graphs in the same style. The panel stays while the pointer is over it and leaves when it moves away; `D` pins it, and its `×` dismisses it until the pointer comes back. The histogram is counted off the GUI thread from a copy scaled down to fit in memory, so a large photo costs little and the window stays responsive.
 
 ## Command line
 

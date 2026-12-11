@@ -51,6 +51,17 @@ ApplicationWindow {
     readonly property bool metadataShown: win.picture && backend.error === "" && !win.gridShown
                                            && (metadataPinned || metadataHovered)
     readonly property real metadataWidth: Math.max(200, Math.min(300, width - 48))
+    // The longest label of the picture's metadata, measured so the values
+    // line up as they do in Lumina's two-column grid.
+    readonly property string widestMetadataLabel: {
+        let widest = ""
+        for (let i = 0; i < backend.info.length; ++i) {
+            const label = backend.info[i].label
+            if (label.length > widest.length)
+                widest = label
+        }
+        return widest
+    }
 
     // The keys mean what fits what's shown: ← → step through pictures and
     // seek in a video. The ? overlay lists what's shown first.
@@ -925,7 +936,9 @@ ApplicationWindow {
 
             Rectangle {
                 anchors.fill: parent
-                color: "#111217"
+                // Lumina's panel, a shade translucent so the picture shows
+                // through as it does there.
+                color: Qt.rgba(17 / 255, 18 / 255, 23 / 255, 0.9)
                 border.color: Qt.rgba(32 / 255, 34 / 255, 41 / 255, 1)
                 border.width: 1
             }
@@ -957,7 +970,7 @@ ApplicationWindow {
                         spacing: 8
                         Text {
                             text: qsTr("Metadata")
-                            color: "#e8e9ed"
+                            color: "#e1e1e1"
                             font.pixelSize: 16
                             font.bold: true
                         }
@@ -981,39 +994,59 @@ ApplicationWindow {
                             }
                         }
                     }
-                    Item { width: 1; height: 8 }
-                    Repeater {
-                        model: backend.info
-                        delegate: RowLayout {
-                            required property var modelData
-                            width: metadataColumn.width
-                            spacing: 10
-                            Text {
-                                Layout.preferredWidth: Math.min(104, metadataColumn.width * 0.4)
-                                text: modelData.label
-                                color: "#878b94"
-                                font.pixelSize: 11
-                                wrapMode: Text.Wrap
-                            }
-                            Text {
-                                objectName: "metadataValue"
-                                Layout.fillWidth: true
-                                text: modelData.value
-                                color: "#e1e2e6"
-                                font.pixelSize: 12
-                                wrapMode: Text.Wrap
+                    // Lumina's panel leads with the picture's size, small and
+                    // gray, above the camera's own rows.
+                    Item { width: 1; height: 4 }
+                    Text {
+                        objectName: "metadataDimensions"
+                        text: backend.pictureSize.width + "×" + backend.pictureSize.height + " px"
+                        color: "#8c8c8c"
+                        font.pixelSize: 11
+                    }
+                    Item { width: 1; height: 6 }
+                    // The widest label sizes the column, so the values line up
+                    // as they do in Lumina's two-column grid.
+                    TextMetrics {
+                        id: metadataLabelMetrics
+                        font.pixelSize: 11
+                        text: win.widestMetadataLabel
+                    }
+                    Column {
+                        width: metadataColumn.width
+                        spacing: 4
+                        Repeater {
+                            model: backend.info
+                            delegate: RowLayout {
+                                required property var modelData
+                                width: metadataColumn.width
+                                spacing: 10
+                                Text {
+                                    Layout.preferredWidth: metadataLabelMetrics.advanceWidth
+                                    text: modelData.label
+                                    color: "#878787"
+                                    font.pixelSize: 11
+                                    wrapMode: Text.Wrap
+                                }
+                                Text {
+                                    objectName: "metadataValue"
+                                    Layout.fillWidth: true
+                                    text: modelData.value
+                                    color: "#e1e1e1"
+                                    font.pixelSize: 12
+                                    wrapMode: Text.Wrap
+                                }
                             }
                         }
                     }
                     Item { width: 1; height: 10 }
                     Rectangle { width: metadataColumn.width; height: 1; color: "#202229" }
-                    Item { width: 1; height: 10 }
+                    Item { width: 1; height: 6 }
                     Text {
                         text: qsTr("Histogram")
-                        color: "#b4b6bd"
+                        color: "#b4b4b4"
                         font.pixelSize: 12
                     }
-                    Item { width: 1; height: 8 }
+                    Item { width: 1; height: 6 }
                     Item {
                         id: chart
                         objectName: "histogram"
@@ -1196,6 +1229,13 @@ ApplicationWindow {
                 spacing: 6
                 LayoutMirroring.enabled: win.rightToLeft
                 LayoutMirroring.childrenInherit: true
+                // The picture's size leads, as it does in the metadata panel.
+                Label {
+                    visible: backend.isPicture
+                    text: backend.pictureSize.width + "×" + backend.pictureSize.height + " px"
+                    color: theme.colors.muted
+                    font.pixelSize: 11
+                }
                 Repeater {
                     model: backend.info
                     delegate: RowLayout {

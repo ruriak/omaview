@@ -51,31 +51,29 @@ int pictureInfo(const QString &path, bool json) {
         return 0;
     }
     print(stdout, QFileInfo(path).fileName());
-    print(stdout, "  Format    " + info.format);
-    print(stdout, QString("  Size      %1x%2, %3 bytes").arg(info.size.width()).arg(info.size.height()).arg(info.bytes));
+    // One fact a row, the way the window's metadata panel lays them out.
+    auto row = [](const QString &label, const QString &value) {
+        if (!value.isEmpty())
+            print(stdout, QString("  %1 ").arg(label, -9) + value);
+    };
+    row("Format", info.format);
+    row("Size", QString("%1x%2, %3 bytes").arg(info.size.width()).arg(info.size.height()).arg(info.bytes));
     if (info.animated)
-        print(stdout, QString("  Frames    %1").arg(info.frames));
+        row("Frames", QString::number(info.frames));
     const exif::Tags &exif = info.exif;
-    if (exif.taken.isValid())
-        print(stdout, "  Taken     " + exif.taken.toString("yyyy-MM-dd HH:mm:ss"));
-    if (!exif.creator.isEmpty())
-        print(stdout, "  Creator   " + exif.creator);
-    if (!exif.camera().isEmpty())
-        print(stdout, "  Camera    " + exif.camera());
-    if (!exif.lens.isEmpty())
-        print(stdout, "  Lens      " + exif.lens);
-    QStringList exposure;
-    if (exif.exposure > 0)
-        exposure << (exif.exposure >= 1 ? QString::number(exif.exposure)
-                                        : QString("1/%1").arg(qRound64(1.0 / exif.exposure))) + " s";
-    if (exif.aperture > 0)
-        exposure << "f/" + QString::number(exif.aperture);
-    if (exif.iso > 0)
-        exposure << "ISO " + QString::number(exif.iso);
-    if (exif.focalLength > 0)
-        exposure << QString::number(exif.focalLength) + " mm";
-    if (!exposure.isEmpty())
-        print(stdout, "  Exposure  " + exposure.join(", "));
+    row("Camera", exif.camera());
+    row("Lens", exif.lens);
+    row("Creator", exif.creator);
+    row("ISO", exif.iso > 0 ? QString::number(exif.iso) : QString());
+    row("Aperture", exif.aperture > 0 ? "f/" + QString::number(exif.aperture) : QString());
+    row("Shutter", exif.exposure > 0
+                       ? (exif.exposure >= 1 ? QString::number(exif.exposure)
+                                             : QString("1/%1").arg(qRound64(1.0 / exif.exposure)))
+                             + " s"
+                       : QString());
+    const double focal = exif.focal35 > 0 ? exif.focal35 : exif.focalLength;
+    row("Focal length", focal > 0 ? QString::number(focal) + " mm" : QString());
+    row("Captured", exif.taken.isValid() ? exif.taken.toString("yyyy-MM-dd HH:mm:ss") : QString());
     return 0;
 }
 
