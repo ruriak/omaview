@@ -17,6 +17,9 @@ struct App {
     QString desktop;  // the .desktop file the entry came from
     QString exec;     // its Exec field, kept as written
     bool preferred = false;
+    // What Hyprland may call the app's window: its StartupWMClass, the
+    // desktop entry's id, and the program's own name.
+    QStringList windowClasses;
 };
 
 // Every program in these folders that opens pictures and is installed now.

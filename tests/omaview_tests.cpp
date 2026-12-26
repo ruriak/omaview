@@ -28,6 +28,7 @@
 #include "exif.h"
 #include "fixtures.h"
 #include "frames.h"
+#include "hyprland.h"
 #include "imageapps.h"
 #include "mpris.h"
 #include "picture.h"
@@ -731,7 +732,7 @@ private slots:
         // per-format launchers, and the programs that are not picture ones.
         QVERIFY(write(folder + "/photocraft.desktop",
                       "[Desktop Entry]\nType=Application\nName=PhotoCraft\n"
-                      "Exec=\"/bin/sh\" -c true %F\n"
+                      "Exec=\"/bin/sh\" -c true %F\nStartupWMClass=photocraft\n"
                       "Categories=Graphics;2DGraphics;RasterGraphics;Photography;\n"));
         QVERIFY(write(folder + "/gimp.desktop",
                       "[Desktop Entry]\nType=Application\nName=GNU Image Manipulation Program\n"
@@ -789,6 +790,11 @@ private slots:
         QCOMPARE(installed.find("gimp"), 1);
         QCOMPARE(installed.find("krita"), 2);
         QCOMPARE(installed.find("not-installed-anywhere"), -1);
+
+        // The window classes PhotoCraft may go by in the compositor, so the
+        // window it opens can be given the keyboard.
+        const imageapps::App photocraft = imageapps::scan({folder}, QStringLiteral("en")).value(0);
+        QVERIFY(photocraft.windowClasses.contains("photocraft"));
     }
 
     void imageProgramsOpenThePicture() {
@@ -823,6 +829,55 @@ private slots:
                  QStringList({"/opt/Photo Craft/photocraft", "--open", "/pictures/a b.png", "--icon",
                               "ai.storyteller.photocraft", "PhotoCraft", "/apps/photocraft.desktop", "%", "--uri",
                               file.toString()}));
+    }
+
+    void aLaunchedProgramsWindowComesToFocus() {
+        QTemporaryDir dir;
+        const QString calls = dir.filePath("calls");
+        const QString hyprctl = dir.filePath("hyprctl");
+        QVERIFY(write(hyprctl, "#!/bin/bash\nprintf '%s\\n' \"$*\" >> '" + calls.toUtf8() + "'\ncat '"
+                                  + dir.filePath("clients.json").toUtf8() + "'\n"));
+        QVERIFY(QFile::setPermissions(hyprctl, QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner));
+        QVERIFY(write(dir.filePath("clients.json"), "[]"));
+        QLocalServer events;
+        QVERIFY(events.listen(dir.filePath("events.sock")));
+        auto callsSoFar = [&calls] {
+            QFile file(calls);
+            return file.open(QIODevice::ReadOnly) ? QString::fromUtf8(file.readAll()) : QString();
+        };
+
+        hyprland::focusWhenOpened({"photocraft"}, 0, hyprctl, events.fullServerName());
+        QTRY_VERIFY_WITH_TIMEOUT(events.hasPendingConnections(), 5000);
+        QLocalSocket *eventsClient = events.nextPendingConnection();
+        QVERIFY(eventsClient);
+        // Another program's window is none of this request's business.
+        eventsClient->write("openwindow>>0x111,1,other,Other\n");
+        eventsClient->flush();
+        QTest::qWait(150);
+        QVERIFY(!callsSoFar().contains("dispatch"));
+        // The program's own window is brought forward and given the keyboard.
+        eventsClient->write("openwindow>>0x222,1,photocraft,PhotoCraft\n");
+        eventsClient->flush();
+        QTRY_VERIFY_WITH_TIMEOUT(callsSoFar().contains("hl.dsp.focus"), 5000);
+        QVERIFY(callsSoFar().contains("address:0x222"));
+    }
+
+    void anAlreadyOpenProgramsWindowComesToFocus() {
+        QTemporaryDir dir;
+        const QString calls = dir.filePath("calls");
+        const QString hyprctl = dir.filePath("hyprctl");
+        QVERIFY(write(hyprctl, "#!/bin/bash\nprintf '%s\\n' \"$*\" >> '" + calls.toUtf8() + "'\ncat '"
+                                  + dir.filePath("clients.json").toUtf8() + "'\n"));
+        QVERIFY(QFile::setPermissions(hyprctl, QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner));
+        // PhotoCraft already running, as its single instance takes a second file.
+        QVERIFY(write(dir.filePath("clients.json"),
+                      "[{\"address\":\"0x111\",\"class\":\"unrelated\",\"pid\":90,\"focusHistoryID\":1},"
+                      "{\"address\":\"0xabc\",\"class\":\"whatever\",\"pid\":4321,\"focusHistoryID\":2}]"));
+        hyprland::focusWhenOpened({"photocraft"}, 4321, hyprctl, dir.filePath("no-socket.sock"));
+        QTRY_VERIFY_WITH_TIMEOUT(([&calls] {
+            QFile file(calls);
+            return file.open(QIODevice::ReadOnly) && QString::fromUtf8(file.readAll()).contains("address:0xabc");
+        })(), 5000);
     }
 
     void framesAreExact() {

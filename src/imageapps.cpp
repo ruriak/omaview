@@ -1,5 +1,7 @@
 #include "imageapps.h"
 
+#include "hyprland.h"
+
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
@@ -50,6 +52,7 @@ struct Entry {
     QString exec;
     QString mimeType;
     QString categories;
+    QString startupWmClass;
     QString type = QStringLiteral("Application");
     bool noDisplay = false;
     bool hidden = false;
@@ -88,6 +91,8 @@ bool readEntry(const QString &path, Entry *entry) {
             entry->mimeType = value;
         else if (key == "Categories")
             entry->categories = value;
+        else if (key == "StartupWMClass")
+            entry->startupWmClass = unescaped(value);
         else if (key == "Type")
             entry->type = value;
         else if (key == "NoDisplay")
@@ -305,6 +310,26 @@ QList<App> scan(const QStringList &folders, const QString &language) {
         app.desktop = chosen->path;
         app.exec = chosen->entry.exec;
         app.preferred = isPreferred(chosen->id, chosen->program, app.name);
+        // The names the program's window may go by in the compositor: its
+        // StartupWMClass, the entry's id and its last part, the program and
+        // the program without a trailing version, as photocraft from
+        // photocraft-0.24.
+        auto addClass = [&app](const QString &name) {
+            const QString trimmed = name.trimmed();
+            if (trimmed.isEmpty())
+                return;
+            for (const QString &known : std::as_const(app.windowClasses))
+                if (known.compare(trimmed, Qt::CaseInsensitive) == 0)
+                    return;
+            app.windowClasses << trimmed;
+        };
+        addClass(chosen->entry.startupWmClass);
+        addClass(chosen->id);
+        addClass(chosen->id.section('.', -1));
+        addClass(chosen->program);
+        const QString stem = chosen->program.section('-', 0, 0);
+        if (stem.size() >= 3)
+            addClass(stem);
         found << app;
     }
     std::sort(found.begin(), found.end(), [](const App &a, const App &b) {
@@ -394,10 +419,21 @@ void ImageApps::refresh() {
 bool ImageApps::open(int index, const QUrl &file) {
     if (index < 0 || index >= m_found.size() || !file.isLocalFile())
         return false;
-    const QStringList line = imageapps::command(m_found.at(index), file);
+    const imageapps::App &app = m_found.at(index);
+    const QStringList line = imageapps::command(app, file);
     if (line.size() < 2)
         return false;
-    return QProcess::startDetached(line.first(), line.mid(1), QDir::homePath());
+    QProcess process;
+    process.setProgram(line.first());
+    process.setArguments(line.mid(1));
+    process.setWorkingDirectory(QDir::homePath());
+    qint64 pid = 0;
+    if (!process.startDetached(&pid))
+        return false;
+    // On Hyprland the new window would otherwise open behind, or without the
+    // keyboard: the compositor is asked to focus it as soon as it is there.
+    hyprland::focusWhenOpened(app.windowClasses, pid);
+    return true;
 }
 
 int ImageApps::find(const QString &key) const {
