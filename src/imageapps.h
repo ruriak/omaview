@@ -46,6 +46,10 @@ public:
     Q_INVOKABLE void refresh();
     // Starts the program at index with the file; false when it can't.
     Q_INVOKABLE bool open(int index, const QUrl &file);
+    // The listed program whose name, desktop file or command mentions key,
+    // ignoring case; the preferred one first when more than one does, and -1
+    // when none does.
+    Q_INVOKABLE int find(const QString &key) const;
 
     // The Omarchy language, for the Name[xx] the desktop files carry.
     void setLanguage(const QString &language);

@@ -705,6 +705,56 @@ private slots:
         close(w);
     }
 
+    void ctrlAltEOpensThePictureInPhotoCraft() {
+        // PhotoCraft as the session has it, with a script in its place that
+        // records the file it was handed.
+        const QString state = m_dir.filePath("photo-craft-key");
+        QVERIFY(QDir().mkpath(state + "/applications"));
+        const QString script = state + "/record.sh";
+        const QString got = state + "/opened-with.txt";
+        QVERIFY(write(script, "#!/bin/sh\nprintf '%s' \"$1\" > " + got.toUtf8() + "\n"));
+        QVERIFY(QFile::setPermissions(script, QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner));
+        QVERIFY(write(state + "/applications/photocraft.desktop",
+                      "[Desktop Entry]\nType=Application\nName=PhotoCraft\n"
+                      "Exec=\"" + script.toUtf8() + "\" %F\n"
+                      "Categories=Graphics;2DGraphics;RasterGraphics;Photography;\n"));
+        const QString photo = m_dir.filePath("photo-craft-key.png");
+        QImage image(320, 240, QImage::Format_RGB32);
+        image.fill(Qt::darkGreen);
+        QVERIFY(image.save(photo));
+
+        auto w = open(state);
+        QVERIFY(w->window);
+        QVERIFY(QTest::qWaitForWindowExposed(w->window));
+        w->window->requestActivate();
+        QVERIFY(QTest::qWaitForWindowActive(w->window));
+        w->backend->open({photo});
+        auto *view = find<QQuickItem>(w.get(), "pictureView");
+        QTRY_VERIFY(view->property("ready").toBool());
+
+        // Ctrl+Alt+E goes straight to PhotoCraft, with no menu in between.
+        QTest::keyClick(w->window, Qt::Key_E, Qt::ControlModifier | Qt::AltModifier);
+        QTRY_VERIFY_WITH_TIMEOUT(QFileInfo::exists(got), 10000);
+        QFile opened(got);
+        QVERIFY(opened.open(QIODevice::ReadOnly));
+        QCOMPARE(QString::fromUtf8(opened.readAll()), photo);
+        QTRY_COMPARE(findItem(w->window->contentItem(), "levelMessage")->property("text").toString(),
+                     QString("Opened in PhotoCraft"));
+        auto *menu = find<QObject>(w.get(), "openWith");
+        QVERIFY(!menu->property("opened").toBool());
+        // The shortcuts overlay lists the key alongside the others.
+        bool listed = false;
+        for (const QVariant &entry : w->window->property("shortcutList").toList()) {
+            const QVariantMap row = entry.toMap();
+            if (row.value("keys").toString() == "Ctrl+Alt+E"
+                && row.value("action").toString() == "Open in PhotoCraft")
+                listed = true;
+        }
+        QVERIFY(listed);
+        QVERIFY2(w->warnings.isEmpty(), qPrintable(w->warnings.join('\n')));
+        close(w);
+    }
+
     void theMetadataPanelComesInFromTheRight() {
         // A picture whose light the histogram can count, in one colour.
         const QString photo = m_dir.filePath("metadata-photo.png");
@@ -788,6 +838,13 @@ private slots:
         QVERIFY(none);
         QTRY_VERIFY(none->isVisible());
         QTest::keyClick(w->window, Qt::Key_Escape);
+        QTRY_VERIFY(!menu->property("opened").toBool());
+        QTRY_VERIFY(!menu->property("visible").toBool());
+
+        // Ctrl+Alt+E says PhotoCraft is missing rather than doing nothing.
+        QTest::keyClick(w->window, Qt::Key_E, Qt::ControlModifier | Qt::AltModifier);
+        QTRY_COMPARE(findItem(w->window->contentItem(), "levelMessage")->property("text").toString(),
+                     QString("PhotoCraft isn't installed."));
         QVERIFY2(w->warnings.isEmpty(), qPrintable(w->warnings.join('\n')));
         close(w);
     }

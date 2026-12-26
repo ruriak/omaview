@@ -30,7 +30,7 @@ Two picture features on top of upstream Omaview, both following the theme and th
 
 ### Open with…, from a right click
 
-Right-clicking the picture, or `Ctrl+Shift+O`, shows a menu of the picture programs installed, read from the session's desktop entries each time it opens, so a program installed a moment ago is listed without a restart. **PhotoCraft leads the list**; the others follow by name. Browsers, PDF viewers and office suites are left out, KDE's hidden per-format launchers are gathered under the program they belong to (so Krita is listed once, even though its own entry lists no common picture type), and the picture on screen is handed to the chosen program. The program under the pointer lights up in the theme's selection colour, and the keyboard's highlight is the same. The handoff lands with the sound theme's camera click.
+Right-clicking the picture, or `Ctrl+Shift+O`, shows a menu of the picture programs installed, read from the session's desktop entries each time it opens, so a program installed a moment ago is listed without a restart. **PhotoCraft leads the list**; the others follow by name. Browsers, PDF viewers and office suites are left out, KDE's hidden per-format launchers are gathered under the program they belong to (so Krita is listed once, even though its own entry lists no common picture type), and the picture on screen is handed to the chosen program. The program under the pointer lights up in the theme's selection colour, and the keyboard's highlight is the same. The handoff lands with the sound theme's camera click. `Ctrl+Alt+E` skips the menu and hands the picture straight to PhotoCraft; when PhotoCraft isn't installed, the window says so instead.
 
 ### Metadata and histogram from the right edge
 
@@ -65,6 +65,7 @@ The keys mean what fits what's shown: the arrows step through pictures and seek 
 | `E` | Edit in Omasnap |
 | `D` | Pin the metadata and histogram, in from the right edge |
 | Right-click / `Ctrl+Shift+O` | Open with another picture program, PhotoCraft first |
+| `Ctrl+Alt+E` | Open in PhotoCraft |
 
 The pointer at the right edge slides in the picture's metadata and histogram, and takes them away when it leaves.
 

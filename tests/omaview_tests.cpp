@@ -780,6 +780,15 @@ private slots:
         for (const imageapps::App &app : imageapps::scan({folder}, QStringLiteral("da")))
             names << app.name;
         QVERIFY(names.contains("Billedværktøjet"));
+
+        // A program can be looked up by what its entry says, ignoring case:
+        // Ctrl+Alt+E finds PhotoCraft this way.
+        ImageApps installed(QStringList{folder});
+        QCOMPARE(installed.find("photocraft"), 0);
+        QCOMPARE(installed.find("PhotoCraft"), 0);
+        QCOMPARE(installed.find("gimp"), 1);
+        QCOMPARE(installed.find("krita"), 2);
+        QCOMPARE(installed.find("not-installed-anywhere"), -1);
     }
 
     void imageProgramsOpenThePicture() {

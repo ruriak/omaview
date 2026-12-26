@@ -77,7 +77,8 @@ ApplicationWindow {
         { keys: "Ctrl+P", action: qsTr("Print") },
         { keys: "E", action: qsTr("Edit in Omasnap") },
         { keys: "D", action: qsTr("Pin the metadata and histogram") },
-        { keys: "Ctrl+Shift+O", action: qsTr("Open with another program") }
+        { keys: "Ctrl+Shift+O", action: qsTr("Open with another program") },
+        { keys: "Ctrl+Alt+E", action: qsTr("Open in PhotoCraft") }
     ]
     readonly property var videoShortcuts: [
         { keys: "Space", action: qsTr("Play or pause") },
@@ -161,6 +162,21 @@ ApplicationWindow {
         openWith.wantedX = x
         openWith.wantedY = y
         openWith.open()
+    }
+    // Ctrl+Alt+E hands the picture straight to PhotoCraft, without the menu.
+    function openInPhotoCraft() {
+        imageApps.refresh()
+        const index = imageApps.find("photocraft")
+        if (index < 0) {
+            win.showMessage(qsTr("PhotoCraft isn't installed."))
+            return
+        }
+        const name = imageApps.apps[index].name
+        if (imageApps.open(index, backend.pictureSource)) {
+            backend.playShutter()
+            win.showMessage(qsTr("Opened in %1").arg(name))
+        } else
+            win.showMessage(qsTr("%1 could not be started.").arg(name))
     }
     // One channel of the picture's histogram, as the panel draws it.
     function histogramChannel(index) {
@@ -474,6 +490,12 @@ ApplicationWindow {
         sequence: "Ctrl+Shift+O"
         enabled: win.picture
         onActivated: win.openWithAt(root.width / 2, root.height / 2)
+    }
+    // Ctrl+Alt+E skips the menu and opens the picture in PhotoCraft.
+    Shortcut {
+        sequence: "Ctrl+Alt+E"
+        enabled: win.picture
+        onActivated: win.openInPhotoCraft()
     }
     Shortcut {
         sequence: "Ctrl+M"

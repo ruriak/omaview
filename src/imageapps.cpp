@@ -399,3 +399,24 @@ bool ImageApps::open(int index, const QUrl &file) {
         return false;
     return QProcess::startDetached(line.first(), line.mid(1), QDir::homePath());
 }
+
+int ImageApps::find(const QString &key) const {
+    const QString needle = key.trimmed().toLower();
+    if (needle.isEmpty())
+        return -1;
+    auto matches = [&needle](const imageapps::App &app) {
+        return app.name.toLower().contains(needle) || app.desktop.toLower().contains(needle)
+               || app.exec.toLower().contains(needle);
+    };
+    int fallback = -1;
+    for (int i = 0; i < m_found.size(); ++i) {
+        const imageapps::App &app = m_found.at(i);
+        if (!matches(app))
+            continue;
+        if (app.preferred)
+            return i;
+        if (fallback < 0)
+            fallback = i;
+    }
+    return fallback;
+}
